@@ -31,7 +31,7 @@ What works today:
 - render PDF with Pandoc and document-local templates
 - scaffold neutral starter document and template directories with `docsmith init`
 - support bibliography and CSL paths when configured
-- validate figure/table cross-reference authoring and resolve minimal PDF references
+- validate figure/table/listing cross-reference authoring and resolve PDF references
 - render declared Mermaid diagrams into build-managed PNG assets during build
 - write versioned output filenames
 - automatically bump semantic versions when effective build inputs change
@@ -415,9 +415,9 @@ The legacy form still inserts a structural TOC at the start of `front_matter`. M
 
 This closes the main structural workaround loop for the current document workflow: metadata, zones, appendices, bibliography placement, and TOC placement are now explicit engine concepts, and TOC positioning inside front matter no longer requires consumer-side Lua reordering.
 
-## Figure And Table Cross-References
+## Figure, Table And Listing Cross-References
 
-Docsmith now supports a narrow first pass for figure and table cross-references in PDF builds.
+Docsmith supports figure, table and numbered code listing cross-references in PDF builds.
 
 Authoring syntax:
 
@@ -437,17 +437,66 @@ Zie @tbl:validatie.
 
 Current behavior:
 
-- validation rejects duplicate figure or table IDs
-- validation rejects invalid figure or table IDs
-- validation rejects references to missing figure or table IDs
+- validation and builds reject duplicate, invalid and missing figure, table or listing IDs
 - PDF rendering resolves `@fig:...` and `@tbl:...` through the PDF writer's figure and table counters
 - PDF references follow the rendered caption numbering and caption language of the active template
 
 Current limitations:
 
-- this is implemented for figures and tables only
+- this is implemented for figures, tables and code listings
 - this is currently wired for PDF output only
 - section and appendix cross-references are not supported
+
+### Numbered code listings
+
+Use a standalone fenced code block with an ID and a nonempty plain-text caption:
+
+````md
+See @lst:screen.
+
+```{#lst:screen .text caption="Application overview"}
++------------------------------+
+| Documents          [Search]  |
+|   Design report    [Open]    |
++------------------------------+
+```
+````
+
+IDs follow `lst:[a-z0-9][a-z0-9_-]*`. Backtick and tilde fences are supported.
+Captions and references share an independent, document-wide listing counter.
+Code examples inside fences or inline code do not count as references. Ordinary
+code blocks without listing attributes retain their existing rendering.
+
+Listings retain monospace text, indentation, repeated and trailing spaces, and
+blank lines. Tabs display at four-column stops. Numbered listings use literal
+text without syntax highlighting, automatic wrapping or font shrinking. A listing
+and its caption stay together if they fit on a page; otherwise the complete
+listing moves to the next page. Listings taller than a page can break between
+lines, with the caption kept with the first line. Content is never cropped.
+
+Each line is measured against the template's actual text width. An overwide
+listing fails the PDF build with its ID and line number. Adjust the source or
+the template's margins/monospace font explicitly; A4 alone does not determine
+how many columns fit. Font size is never reduced automatically.
+
+Templates can optionally define `\docsmithlistingname`,
+`\docsmithlistingfont` and `\docsmithlistingcaptionfont` in their preamble.
+Defaults are `Listing`, `\ttfamily` and `\normalfont`. Keep the code font
+monospaced. Numbering, validation, fitting and pagination remain engine-owned;
+fonts and page geometry remain template-owned. Existing templates need no new
+packages or imports. See [the contract](docs/design-cross-references.md).
+
+The [authoring guide](examples/documents/authoring_guide/sections/07_code_listings.md)
+contains a working ASCII screen example. PDF acceptance tests cover a short
+listing, relocation to the next page, a multi-page listing, a near-width ASCII
+screen, captions/references, and rejection of overwide content:
+
+```bash
+pip install -e '.[dev,pdf-test]'
+pytest -q tests/test_listings.py
+```
+
+These tests require Pandoc and XeLaTeX; geometry checks additionally use PyMuPDF.
 
 ## Table Column Widths
 

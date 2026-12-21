@@ -36,7 +36,7 @@ The next milestone is no longer basic structure, but a clearer engine authoring 
 - add stronger end-to-end rendering tests against real templates and outputs
 - consider a build manifest or machine-readable JSON output later, after the core contract is clearer
 
-The current focused cross-reference area is now stabilization rather than first implementation. The design is documented in `docs/design-cross-references.md`, validation exists for figure and table IDs plus missing-target checks, and PDF builds use a minimal Docsmith-owned Lua filter to resolve `@fig:` and `@tbl:` references to numbered labels. This remains intentionally narrow: figure and table numbering is only wired for PDF output, while section, appendix, and DOCX cross-reference support remain outside the implemented scope.
+The current cross-reference contract covers figures, tables and numbered code listings. The design is documented in `docs/design-cross-references.md`; validation and builds reject duplicate IDs, invalid IDs and missing targets. The engine-owned Lua filter resolves `@fig:`, `@tbl:` and `@lst:` references. Listings have an independent counter and measured pagination: keep caption and code together when page-sized, permit line-boundary breaks when longer, and reject overwide lines without shrinking. Templates control typography and margins through documented hooks. Section, appendix and DOCX cross-references remain outside the implemented scope.
 
 Diagram rendering is now in its first implemented engine-managed form. The design is documented in `docs/design-diagram-rendering.md`. Mermaid diagram declarations, source validation, renderer-availability checks, fingerprinting, and engine-managed rendering are now implemented. The remaining work is to clarify the long-term contract, expand test coverage, and decide how broad diagram support should become beyond the current Mermaid path.
 
@@ -45,6 +45,16 @@ Diagram rendering is now in its first implemented engine-managed form. The desig
 Because Docsmith is still in the `0.x` phase, config and spec evolution is acceptable when it improves the document model. That evolution should be explicit, documented, and paired with implementation updates, tests, and README or status documentation changes. Backward compatibility is valuable, but clarity in the emerging document contract is more important than freezing an immature schema too early.
 
 ## Current Implemented Features
+
+- Cross-reference filters run before template-enabled Citeproc, so document IDs
+  are not treated as bibliography keys. Expected CLI build failures report a
+  diagnostic and exit code 1 without a Python traceback.
+
+- Numbered listings use `{#lst:name .text caption="Description"}` and `@lst:name`.
+  Literal monospace output preserves indentation, spaces and blank lines; tabs
+  display at four-column stops. Real PDF tests check all five pagination/width/
+  reference acceptance cases, content completeness, geometry and template hooks.
+  Install the optional `pdf-test` extra for PDF text/geometry assertions.
 
 - Markdown tables may opt into normalized, relative column widths with the
   writer-independent `column-widths` caption attribute. An engine-owned Lua
@@ -258,8 +268,8 @@ Current behavior:
 - No build manifest, artifact summary, or machine-readable CLI output exists.
 - No plugin or extension mechanism exists.
 - Declared Mermaid rendering is implemented as an engine feature; undeclared or non-Mermaid workflows still live outside the engine.
-- Minimal figure/table cross-reference rendering now exists for PDF output through an engine-owned Pandoc Lua filter.
-- Cross-reference design exists in `docs/design-cross-references.md`, and validation now covers duplicate IDs, invalid IDs, and missing figure or table targets.
+- Figure/table/listing cross-reference rendering exists for PDF output through an engine-owned Pandoc Lua filter.
+- Cross-reference design exists in `docs/design-cross-references.md`, and validation covers duplicate IDs, invalid IDs, and missing figure, table or listing targets.
 - Section, appendix, and DOCX cross-reference support are not implemented.
 - Opt-in real integration tests now cover the current PDF figure/table cross-reference path and the declared Mermaid rendering build path when the required external tools are available.
 - Diagram rendering design now exists in `docs/design-diagram-rendering.md`.

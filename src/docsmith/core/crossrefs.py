@@ -1,8 +1,9 @@
-"""Conservative figure and table cross-reference scanning for Markdown sources."""
+"""Conservative figure, table and listing cross-reference scanning for Markdown."""
 
 from __future__ import annotations
 
 import re
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,7 +13,12 @@ from docsmith.core.discovery import resolve_document_structure
 ID_NAME_PATTERN = r"[a-z0-9][a-z0-9_-]*"
 FIGURE_ID_PATTERN = re.compile(rf"^fig:{ID_NAME_PATTERN}$")
 TABLE_ID_PATTERN = re.compile(rf"^tbl:{ID_NAME_PATTERN}$")
-REFERENCE_PATTERN = re.compile(r"@(?P<raw>(?:fig|tbl):[A-Za-z0-9_-]+)")
+LISTING_ID_PATTERN = re.compile(rf"^lst:{ID_NAME_PATTERN}$")
+ID_PATTERNS = {"figure": FIGURE_ID_PATTERN, "table": TABLE_ID_PATTERN, "listing": LISTING_ID_PATTERN}
+PREFIXES = {"figure": "fig:", "table": "tbl:", "listing": "lst:"}
+REFERENCE_PATTERN = re.compile(r"(?<![\\\w])@(?P<raw>(?:fig|tbl|lst):[A-Za-z0-9_-]*)")
+FENCE_PATTERN = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})(?P<attrs>.*)$")
+INLINE_CODE_PATTERN = re.compile(r"(`+).*?(?<!`)\1(?!`)")
 IMAGE_WITH_ATTRIBUTES_PATTERN = re.compile(r"!\[[^\]]*]\([^)]+\)\{(?P<attrs>[^}]*)\}")
 ATTRIBUTE_ID_PATTERN = re.compile(r"#(?P<raw>[^\s}]+)")
 TABLE_CAPTION_PATTERN = re.compile(r"^(?:Table:\s+|:\s+).*\{(?P<attrs>[^}]*)\}\s*$")
@@ -20,17 +26,18 @@ TABLE_CAPTION_PATTERN = re.compile(r"^(?:Table:\s+|:\s+).*\{(?P<attrs>[^}]*)\}\s
 
 @dataclass(frozen=True)
 class CrossReferenceTarget:
-    """A discovered figure or table target in source Markdown."""
+    """A discovered figure, table or listing target in source Markdown."""
 
     kind: str
     target_id: str
     path: Path
     line_number: int
+    caption: str | None = None
 
 
 @dataclass(frozen=True)
 class CrossReferenceUsage:
-    """A discovered figure or table reference in source Markdown."""
+    """A discovered cross-reference in source Markdown prose."""
 
     target_id: str
     path: Path
@@ -62,7 +69,7 @@ def scan_markdown_cross_references(
     document_root: Path,
     config: DocsmithConfig,
 ) -> CrossReferenceScanResult:
-    """Scan resolved Markdown sources for figure/table IDs and references.
+    """Scan resolved Markdown sources for figure/table/listing IDs and references.
 
     The scanner is intentionally conservative. It supports only the authoring
     patterns documented in ``docs/design-cross-references.md``:
@@ -70,7 +77,8 @@ def scan_markdown_cross_references(
     - figures on a single line using Markdown image syntax plus attributes
     - tables using a single-line ``: ... {#tbl:...}`` or legacy
       ``Table: ... {#tbl:...}`` caption
-    - text references using ``@fig:...`` or ``@tbl:...``
+    - standalone fenced listings with ``lst:`` IDs and captions
+    - prose references using ``@fig:...``, ``@tbl:...`` or ``@lst:...``
     """
     structure = resolve_document_structure(document_root, config)
     targets: list[CrossReferenceTarget] = []
@@ -78,7 +86,37 @@ def scan_markdown_cross_references(
 
     for markdown_path in structure.files:
         content = markdown_path.read_text(encoding="utf-8")
+        fence: str | None = None
         for line_number, line in enumerate(content.splitlines(), start=1):
+            fence_match = FENCE_PATTERN.match(line)
+            if fence is not None:
+                if (fence_match and fence_match.group("fence")[0] == fence[0]
+                        and len(fence_match.group("fence")) >= len(fence)
+                        and not fence_match.group("attrs").strip()):
+                    fence = None
+                continue
+            if fence_match:
+                fence = fence_match.group("fence")
+                attributes = fence_match.group("attrs").strip()
+                if attributes.startswith("{") and attributes.endswith("}"):
+                    try:
+                        tokens = shlex.split(attributes[1:-1])
+                    except ValueError as exc:
+                        raise ValueError(f"Invalid code attributes at {markdown_path}:{line_number}: {exc}") from exc
+                    ids = [token[1:] for token in tokens if token.startswith("#")]
+                    caption = next((token[8:] for token in tokens if token.startswith("caption=")), None)
+                    if caption is not None or any(value.startswith("lst:") for value in ids):
+                        if len(ids) > 1:
+                            raise ValueError(f"Multiple listing IDs at {markdown_path}:{line_number}")
+                        targets.append(CrossReferenceTarget(
+                            kind="listing", target_id=ids[0] if ids else "",
+                            path=markdown_path, line_number=line_number, caption=caption,
+                        ))
+                continue
+            # Authoring examples and literal code must not create phantom targets.
+            if line.startswith("    ") or line.startswith("\t"):
+                continue
+            line = INLINE_CODE_PATTERN.sub("", line)
             for image_match in IMAGE_WITH_ATTRIBUTES_PATTERN.finditer(line):
                 raw_id = _extract_attribute_id(image_match.group("attrs"))
                 if raw_id is None:
@@ -121,19 +159,18 @@ def validate_markdown_cross_references(
     document_root: Path,
     config: DocsmithConfig,
 ) -> str:
-    """Validate figure/table cross-reference authoring in Markdown sources."""
+    """Validate figure/table/listing cross-reference authoring in Markdown."""
     scan_result = scan_markdown_cross_references(document_root, config)
 
     target_index: dict[str, CrossReferenceTarget] = {}
     errors: list[str] = []
 
     for target in scan_result.targets:
-        is_valid = (
-            FIGURE_ID_PATTERN.match(target.target_id)
-            if target.kind == "figure"
-            else TABLE_ID_PATTERN.match(target.target_id)
-        )
-        expected_prefix = "fig:" if target.kind == "figure" else "tbl:"
+        is_valid = ID_PATTERNS[target.kind].fullmatch(target.target_id)
+        expected_prefix = PREFIXES[target.kind]
+
+        if target.kind == "listing" and not (target.caption or "").strip():
+            errors.append(f"Listing `{target.target_id}` requires a nonempty caption at {target.path}:{target.line_number}.")
 
         if is_valid is None:
             errors.append(
@@ -160,7 +197,8 @@ def validate_markdown_cross_references(
         target_index[target.target_id] = target
 
     for reference in scan_result.references:
-        pattern = FIGURE_ID_PATTERN if reference.target_id.startswith("fig:") else TABLE_ID_PATTERN
+        pattern = next(pattern for kind, pattern in ID_PATTERNS.items()
+                       if reference.target_id.startswith(PREFIXES[kind]))
         if pattern.match(reference.target_id) is None:
             errors.append(
                 (
@@ -182,7 +220,7 @@ def validate_markdown_cross_references(
         raise ValueError(" ".join(errors))
 
     if not scan_result.targets and not scan_result.references:
-        return "No figure/table cross-reference authoring detected"
+        return "No figure/table/listing cross-reference authoring detected"
 
     return (
         f"Validated {len(scan_result.targets)} cross-reference target(s) and "
@@ -194,5 +232,5 @@ def document_has_cross_reference_authoring(
     document_root: Path,
     config: DocsmithConfig,
 ) -> bool:
-    """Return whether a document uses supported figure/table cross-reference syntax."""
+    """Return whether a document uses supported cross-reference syntax."""
     return scan_markdown_cross_references(document_root, config).has_authoring

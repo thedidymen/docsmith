@@ -14,6 +14,16 @@ from docsmith.versioning.resolver import VersionResolution
 runner = CliRunner()
 
 
+def test_build_reports_render_failure_without_traceback() -> None:
+    from docsmith.renderer.pandoc import PandocRenderError
+
+    with patch("docsmith.cli.build_document", side_effect=PandocRenderError("Listing lst:wide exceeds text width")):
+        result = runner.invoke(app, ["build", "example"])
+    assert result.exit_code == 1
+    assert "Build failed: Listing lst:wide exceeds text width" in result.output
+    assert "Traceback" not in result.output
+
+
 def _create_template(document_root: Path, template_name: str = "technical_report") -> None:
     template_root = document_root / "templates" / template_name
     template_root.mkdir(parents=True, exist_ok=True)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 from docsmith.config import DocsmithConfig, load_document_config
 from docsmith.core.discovery import (
@@ -19,13 +20,25 @@ def _normalize_markdown_content(
     is_appendix: bool,
 ) -> str:
     """Normalize assembled Markdown content for rendering."""
-    if is_appendix:
-        return content.replace(config.document.appendix_marker, "").strip()
-
-    return content.replace(
-        config.document.appendix_marker,
-        "\\appendix\n",
-    ).strip()
+    # Structural markers inside literal fenced code are content, including in
+    # numbered listings. Never rewrite their bytes during assembly.
+    result: list[str] = []
+    fence: str | None = None
+    for line in content.splitlines(keepends=True):
+        match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line.rstrip("\r\n"))
+        if fence is not None:
+            result.append(line)
+            if (match and match[1][0] == fence[0] and len(match[1]) >= len(fence)
+                    and not match[2].strip()):
+                fence = None
+        elif match:
+            fence = match[1]
+            result.append(line)
+        else:
+            result.append(line.replace(
+                config.document.appendix_marker, "" if is_appendix else "\\appendix\n",
+            ))
+    return "".join(result).strip()
 
 
 def _render_bibliography_block(config: DocsmithConfig) -> str:

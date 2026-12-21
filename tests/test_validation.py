@@ -693,10 +693,10 @@ def test_validate_document_accepts_captioned_media_without_cross_reference_ids(
 
     assert report.ok is True
     crossref_check = next(
-        check for check in report.checks if check.label == "figure/table cross-reference authoring"
+        check for check in report.checks if check.label == "figure/table/listing cross-reference authoring"
     )
     assert crossref_check.ok is True
-    assert "No figure/table cross-reference authoring detected" in crossref_check.detail
+    assert "No figure/table/listing cross-reference authoring detected" in crossref_check.detail
 
 
 def test_validate_document_rejects_duplicate_cross_reference_ids(tmp_path: Path) -> None:
@@ -734,7 +734,7 @@ def test_validate_document_rejects_duplicate_cross_reference_ids(tmp_path: Path)
 
     assert report.ok is False
     crossref_check = next(
-        check for check in report.checks if check.label == "figure/table cross-reference authoring"
+        check for check in report.checks if check.label == "figure/table/listing cross-reference authoring"
     )
     assert crossref_check.ok is False
     assert "Duplicate cross-reference ID `fig:registratieproces`" in crossref_check.detail
@@ -776,7 +776,7 @@ def test_validate_document_rejects_missing_cross_reference_targets(tmp_path: Pat
 
     assert report.ok is False
     crossref_check = next(
-        check for check in report.checks if check.label == "figure/table cross-reference authoring"
+        check for check in report.checks if check.label == "figure/table/listing cross-reference authoring"
     )
     assert crossref_check.ok is False
     assert "Missing cross-reference target `fig:registratieproces`" in crossref_check.detail

@@ -219,7 +219,7 @@ def _validate_output_directory(document_root: Path, config: DocsmithConfig) -> s
 
 
 def _validate_cross_reference_authoring(document_root: Path, config: DocsmithConfig) -> str:
-    """Validate figure/table cross-reference authoring in Markdown sources."""
+    """Validate figure/table/listing cross-reference authoring in Markdown."""
     return validate_markdown_cross_references(document_root, config)
 
 
@@ -324,7 +324,7 @@ def validate_document(document_root: Path) -> ValidationReport:
     )
     checks.append(
         _run_check(
-            "figure/table cross-reference authoring",
+            "figure/table/listing cross-reference authoring",
             lambda: _validate_cross_reference_authoring(document_root, config),
         )
     )

@@ -9,6 +9,8 @@ import typer
 
 from docsmith.core.builder import build_document
 from docsmith.core.validation import format_validation_report, validate_document
+from docsmith.renderer.pandoc import PandocRenderError
+from docsmith.renderer.diagrams import DiagramRenderError
 from docsmith.scaffold import (
     ScaffoldError,
     initialize_document_scaffold,
@@ -36,7 +38,11 @@ def build(
     if bump is not None and bump not in {"patch", "minor", "major"}:
         raise typer.BadParameter("Bump must be one of: patch, minor, major.")
 
-    result = build_document(document_path, bump=bump, no_bump=no_bump)
+    try:
+        result = build_document(document_path, bump=bump, no_bump=no_bump)
+    except (PandocRenderError, DiagramRenderError, ValueError, OSError) as exc:
+        typer.echo(f"Build failed: {exc}", err=True)
+        raise typer.Exit(code=1) from None
     version_info = result.version_info
 
     if version_info.fingerprint_changed:

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from docsmith.config import DocsmithConfig, load_document_config
 from docsmith.core.assembler import assemble_markdown
+from docsmith.core.crossrefs import validate_markdown_cross_references
 from docsmith.renderer.diagrams import render_declared_diagrams
 from docsmith.renderer.metadata import write_runtime_metadata
 from docsmith.renderer.pandoc import render_pdf
@@ -43,6 +44,7 @@ def build_document(
     """Run the first end-to-end MVP build flow for a document directory."""
     document_root = document_root.resolve()
     config: DocsmithConfig = load_document_config(document_root / "spec.yaml")
+    validate_markdown_cross_references(document_root, config)
 
     build_dir = document_root / "build"
     build_dir.mkdir(parents=True, exist_ok=True)

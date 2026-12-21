@@ -1,15 +1,58 @@
 # Docsmith Cross-References Design
 
+## Listing extension (PDF)
+
+Numbered listings use fenced code blocks with `{#lst:name .text caption="Description"}`
+and prose references `@lst:name`. IDs follow `lst:[a-z0-9][a-z0-9_-]*`.
+An `lst:` ID requires a nonempty caption; a caption on a code block requires a
+valid listing ID. Ordinary code blocks, including ordinary non-listing IDs,
+retain Pandoc's existing behavior. Captions are plain text. Listings have an
+independent, document-wide counter; figures and tables are unchanged.
+
+The Python scanner validates listing declarations and references alongside
+figures and tables, ignoring fenced code contents and inline code examples.
+The engine-owned PDF Lua filter emits literal, escaped monospace lines, retaining
+spaces, blank lines and indentation (tabs display at four-column stops). It does
+not wrap, highlight, crop or shrink listing content. It measures each line against
+the active `\\linewidth` and fails the build with the listing ID and line number
+if the selected template cannot accommodate it. A4 fitting depends on the
+template's actual font and margins, not a hardcoded character-count limit.
+
+The filter installs its LaTeX mechanics at the beginning of the document body,
+without requiring a particular template preamble or additional TeX packages.
+It measures the complete caption and code once. Listings no taller than
+`\\textheight` are emitted as one box, allowing TeX to move the box to the next
+page. Taller listings are unboxed with break opportunities between lines and
+the caption attached to the first line. No floats or unconditional page breaks
+are used. Individual code lines are indivisible. A caption plus first line taller
+than a page cannot satisfy this contract and is rejected.
+
+Templates may define `\\docsmithlistingname` (default `Listing`),
+`\\docsmithlistingfont` (default `\\ttfamily`), and
+`\\docsmithlistingcaptionfont` (default `\\normalfont`). The engine owns
+`docsmithlisting` numbering, labels, fitting checks and pagination; templates
+own font sizes, font families, margins and thus usable page geometry. A template
+must keep `\\docsmithlistingfont` monospaced. No template changes are necessary
+to enable the defaults. Listing support is PDF-only and opt-in through the
+authoring syntax, and the existing filter fingerprint covers these mechanics.
+
+Supported declarations are standalone backtick or tilde fences (optionally
+indented by up to three spaces). Nested/container listing declarations are not
+part of this initial authoring contract. References use the same single-target
+citation syntax as figures and tables; grouped bibliography/cross-reference
+citations remain outside the contract.
+
 ## Status
 
-This document defines the Docsmith engine design for automatic figure and table numbering plus cross-references.
+This document defines automatic figure, table and listing numbering plus cross-references.
+The listing extension above adds to the original figure/table design below.
 
 Implemented today:
 
-- validation of duplicate figure or table IDs
-- validation of invalid figure or table IDs
-- validation of missing figure or table reference targets
-- minimal PDF rendering support for `@fig:...` and `@tbl:...` through an engine-owned Pandoc Lua filter
+- validation of duplicate figure, table or listing IDs
+- validation of invalid figure, table or listing IDs
+- validation of missing figure, table or listing reference targets
+- PDF rendering support for `@fig:...`, `@tbl:...` and `@lst:...` through an engine-owned Pandoc Lua filter
 
 Not implemented:
 
@@ -469,11 +512,12 @@ That means:
 
 ## Future Scope Boundaries
 
-This design intentionally covers only:
+This design, including the listing extension, covers:
 
 - figures
 - tables
-- text references to figures and tables
+- code listings
+- text references to figures, tables and listings
 
 Not part of this first design:
 
@@ -497,9 +541,9 @@ Not part of this first design:
 
 The current implementation stays intentionally narrow:
 
-1. validation enforces the figure/table authoring contract
+1. validation enforces the figure/table/listing authoring contract
 2. assembly preserves the cross-reference syntax unchanged
-3. PDF rendering uses a Docsmith-owned Lua filter to resolve `@fig:` and `@tbl:` references through LaTeX `\ref`-based figure and table counters so references follow rendered caption numbering and label language
+3. PDF rendering uses a Docsmith-owned Lua filter to resolve `@fig:`, `@tbl:` and `@lst:` references through LaTeX `\ref`-based counters so references follow rendered caption numbering and label language
 
 Still out of scope:
 

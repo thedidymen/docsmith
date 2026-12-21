@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import yaml
 from pathlib import Path
 
 from docsmith.config import DocsmithConfig, document_has_structural_toc
@@ -23,7 +24,7 @@ class PandocRenderError(RuntimeError):
 
 
 def cross_reference_filter_path() -> Path:
-    """Return the engine-owned Lua filter used for figure/table cross-references."""
+    """Return the shared figure/table/listing filter (legacy filename retained)."""
     return Path(__file__).resolve().parent / "filters" / "figure_table_crossrefs.lua"
 
 
@@ -67,6 +68,8 @@ def build_pandoc_command(
     config: DocsmithConfig,
     template_name: str,
     metadata_file: Path | None = None,
+    defaults_override: Path | None = None,
+    citeproc_after_filters: bool = False,
 ) -> list[str]:
     """Build a Pandoc command for PDF output using a document-local template."""
     template_root = _template_root(template_name, document_root)
@@ -82,7 +85,7 @@ def build_pandoc_command(
         "pandoc",
         str(input_file),
         "--defaults",
-        str(defaults_file),
+        str(defaults_override or defaults_file),
         "--resource-path",
         _resource_path(input_file, document_root),
         "--template",
@@ -107,6 +110,10 @@ def build_pandoc_command(
         if not filter_path.exists():
             raise FileNotFoundError(f"Cross-reference Lua filter not found: {filter_path}")
         command.extend(["--lua-filter", str(filter_path)])
+
+    # Citeproc was removed from runtime defaults so it can follow our filters.
+    if citeproc_after_filters:
+        command.append("--citeproc")
 
     if config.citations.bibliography:
         bibliography_path = resolve_document_path(
@@ -153,6 +160,18 @@ def render_pdf(
     if missing_dependencies:
         raise PandocRenderError(describe_missing_pdf_dependencies(missing_dependencies))
 
+    # Defaults-enabled citeproc precedes CLI filters regardless of argument
+    # order. Move it out of defaults and explicitly schedule it after our filters.
+    defaults = yaml.safe_load(template_defaults_path(template_root).read_text(encoding="utf-8")) or {}
+    deferred_citeproc = defaults.pop("citeproc", False)
+    defaults_override = None
+    if deferred_citeproc:
+        defaults_override = (build_dir or output_file.parent) / "pandoc-runtime-defaults.yaml"
+        # Preserve Pandoc's defaults-directory expansion after relocating YAML.
+        content = yaml.safe_dump(defaults, sort_keys=False)
+        content = content.replace("${.}", str(template_root.resolve()))
+        defaults_override.write_text(content, encoding="utf-8")
+
     command = build_pandoc_command(
         input_file,
         output_file,
@@ -160,6 +179,8 @@ def render_pdf(
         config=config,
         template_name=config.project.template,
         metadata_file=metadata_file,
+        defaults_override=defaults_override,
+        citeproc_after_filters=bool(deferred_citeproc),
     )
 
     try:

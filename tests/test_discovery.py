@@ -27,6 +27,7 @@ def test_discover_markdown_files_from_authoring_guide_example() -> None:
         "04_appendices.md",
         "05_versioning_behavior.md",
         "06_docsmith_authoring_tips.md",
+        "07_code_listings.md",
     ]
 
 
