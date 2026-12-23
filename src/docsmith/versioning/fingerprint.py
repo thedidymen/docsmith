@@ -76,6 +76,12 @@ def collect_fingerprint_inputs(
     )
 
     for diagram in config.diagrams:
+        for declared_input in diagram.inputs:
+            input_path = resolve_document_path(declared_input, document_root)
+            inputs.append(FingerprintInput(
+                label="diagram_input", path=input_path,
+                relative_key=input_path.relative_to(document_root).as_posix(),
+            ))
         diagram_source_path = resolve_document_path(diagram.source, document_root)
         inputs.append(
             FingerprintInput(

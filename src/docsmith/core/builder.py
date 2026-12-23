@@ -8,7 +8,7 @@ from pathlib import Path
 from docsmith.config import DocsmithConfig, load_document_config
 from docsmith.core.assembler import assemble_markdown
 from docsmith.core.crossrefs import validate_markdown_cross_references
-from docsmith.renderer.diagrams import render_declared_diagrams
+from docsmith.renderer.diagrams import render_declared_diagrams, require_python_diagram_trust, validate_diagram_files
 from docsmith.renderer.metadata import write_runtime_metadata
 from docsmith.renderer.pandoc import render_pdf
 from docsmith.versioning.fingerprint import compute_build_fingerprint
@@ -40,10 +40,13 @@ def build_document(
     *,
     bump: BumpLevel | None = None,
     no_bump: bool = False,
+    allow_python_diagrams: bool = False,
 ) -> BuildResult:
     """Run the first end-to-end MVP build flow for a document directory."""
     document_root = document_root.resolve()
     config: DocsmithConfig = load_document_config(document_root / "spec.yaml")
+    require_python_diagram_trust(config, allow_python_diagrams)
+    validate_diagram_files(document_root, document_root / "build", config)
     validate_markdown_cross_references(document_root, config)
 
     build_dir = document_root / "build"
@@ -80,7 +83,10 @@ def build_document(
     )
 
     if config.diagrams:
-        render_declared_diagrams(document_root, build_dir, config)
+        if allow_python_diagrams:
+            render_declared_diagrams(document_root, build_dir, config, allow_python_diagrams=True)
+        else:
+            render_declared_diagrams(document_root, build_dir, config)
 
     render_pdf(
         assembled_markdown_path,

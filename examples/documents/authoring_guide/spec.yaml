@@ -24,6 +24,15 @@ citations:
   bibliography: references.bib
   csl: csl/apa.csl
 
+diagrams:
+  - id: build-times
+    type: matplotlib
+    source: assets/diagrams/build_times.py
+    inputs:
+      - assets/diagrams/build_times.csv
+    output: assets/generated/build_times.png
+    format: png
+
 output:
   directory: output
   basename: docsmith_authoring_guide

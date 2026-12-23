@@ -178,10 +178,11 @@ class DiagramConfig(BaseModel):
         model_config = ConfigDict(extra="forbid")
 
     id: str
-    type: Literal["mermaid"]
+    type: Literal["mermaid", "matplotlib"]
     source: str
     output: str
     format: Literal["png"]
+    inputs: list[str] = Field(default_factory=list)
 
 
 class OutputConfig(BaseModel):

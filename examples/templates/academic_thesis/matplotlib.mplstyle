@@ -1,0 +1,10 @@
+# Optional presentation defaults; no chart data or organization-specific branding.
+font.family: DejaVu Sans
+font.size: 10
+axes.spines.top: False
+axes.spines.right: False
+axes.grid: True
+axes.grid.axis: y
+grid.alpha: 0.25
+figure.facecolor: white
+savefig.facecolor: white

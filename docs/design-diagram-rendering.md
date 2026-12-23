@@ -1,12 +1,50 @@
 # Docsmith Diagram Rendering Design
 
+## Matplotlib extension
+
+The existing declarations also support `type: matplotlib`, a document-local
+`.py` source and PNG output. Optional `inputs` lists document-local data files;
+these and the script participate in fingerprinting. No implicit dependency or
+Python import discovery is performed. Mermaid declarations remain unchanged.
+
+Execution requires `docsmith build PATH --allow-python-diagrams` or the explicit
+API argument `allow_python_diagrams=True`. Neither specs nor templates can grant
+trust. Validation and fingerprinting never execute scripts. Permission applies
+to all Python diagrams in this invocation, including their imported code; inspect
+the repository and dependencies first. Scripts run with the user's permissions:
+this is NOT a sandbox. Use an isolated environment for untrusted repositories.
+
+The renderer invokes Docsmith's Python interpreter with `-I`, the absolute script
+path and `--output ABSOLUTE_PNG_PATH`, using a fresh temporary working directory,
+`MPLBACKEND=Agg`, a temporary `MPLCONFIGDIR`, and a 120-second timeout. Scripts
+must resolve data relative to `__file__`, accept `--output`, and save a PNG there.
+Sibling module imports are not automatically enabled in isolated Python mode.
+Additional packages must be installed in the same interpreter as Docsmith.
+The PNG is verified before replacing its build-managed destination; a stale
+previous PNG cannot make a missing-output run succeed.
+
+An active template may provide `matplotlib.mplstyle` at its root. If present,
+Docsmith passes its absolute path through `--style`; scripts must accept this
+optional argument and apply it explicitly. There is no mandatory engine theme.
+The template owns typography/colors, the script owns chart semantics and data.
+The style is validated as a local file inside the template and is fingerprinted
+by the existing template-file collection. Scripts and declared inputs must stay
+inside the document root; generated paths stay inside `build/`, including after
+symlink resolution. PNG is the only supported output format.
+
+Matplotlib is an optional install extra. Reproducibility also requires pinned
+Python/package/font versions and deterministic scripts (fixed random seeds,
+no network or clock-dependent data). Those are author/environment responsibilities,
+not guarantees of byte-identical images across machines. PGFPlots and renderer
+plugins remain out of scope.
+
 ## Status
 
 This document defines the Docsmith engine design for engine-managed diagram rendering, starting with Mermaid.
 
 Implemented today:
 
-- Mermaid diagram declarations in `spec.yaml`
+- Mermaid and Matplotlib diagram declarations in `spec.yaml`
 - validation of declared Mermaid source paths
 - renderer-availability checks for `mmdc`
 - fingerprinting of declared Mermaid sources and engine-owned renderer code
@@ -16,7 +54,7 @@ Still not implemented:
 
 - Markdown rewriting for diagram sources
 - fenced Mermaid block authoring
-- broader diagram backend support beyond the current Mermaid path
+- diagram backends beyond Mermaid and Matplotlib (including PGFPlots)
 - DOCX-specific diagram rendering behavior
 
 The purpose of this document is to document the current narrow implementation and the broader direction beyond it, without making Docsmith template-specific or repository-specific.
@@ -35,7 +73,7 @@ This closes the earlier consumer-side script gap for the supported Mermaid path,
 
 Current limitations:
 
-- only declared Mermaid diagrams are supported
+- declared Mermaid and Matplotlib diagrams are supported
 - only PNG output is supported
 - authored Markdown still references ordinary image paths rather than Mermaid source paths
 - broader diagram authoring models and backend strategies remain open design topics

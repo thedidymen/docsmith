@@ -33,13 +33,17 @@ def build(
         bool,
         typer.Option(help="Disable automatic semantic version bumping for this build."),
     ] = False,
+    allow_python_diagrams: Annotated[
+        bool, typer.Option(help="Allow trusted diagram scripts to execute Python with your permissions (not sandboxed)."),
+    ] = False,
 ) -> None:
     """Build a document directory and print the final output path."""
     if bump is not None and bump not in {"patch", "minor", "major"}:
         raise typer.BadParameter("Bump must be one of: patch, minor, major.")
 
     try:
-        result = build_document(document_path, bump=bump, no_bump=no_bump)
+        options = {"allow_python_diagrams": True} if allow_python_diagrams else {}
+        result = build_document(document_path, bump=bump, no_bump=no_bump, **options)
     except (PandocRenderError, DiagramRenderError, ValueError, OSError) as exc:
         typer.echo(f"Build failed: {exc}", err=True)
         raise typer.Exit(code=1) from None

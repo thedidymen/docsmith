@@ -198,7 +198,7 @@ docsmith validate examples/documents/authoring_guide
 Build the authoring guide example:
 
 ```bash
-docsmith build examples/documents/authoring_guide
+docsmith build examples/documents/authoring_guide --allow-python-diagrams
 ```
 
 Run tests:
@@ -555,7 +555,77 @@ It demonstrates:
 - visible version metadata on the generated title page
 - document-local template paths in `spec.yaml`
 
-Note: Docsmith now supports an explicit Mermaid declaration model in `spec.yaml` and can render declared Mermaid diagrams during `docsmith build` with `mmdc`. This is currently limited to declared Mermaid sources with PNG output. Markdown should continue to reference ordinary image paths, and undeclared diagram-source workflows remain consumer-side conventions.
+Docsmith renders declared Mermaid and Matplotlib diagrams to build-managed PNGs.
+Markdown continues to reference ordinary image paths; captions and `@fig:`
+references are unchanged.
+
+### Matplotlib charts
+
+Install the optional dependency into the Python environment running Docsmith:
+
+```bash
+pip install 'docsmith[matplotlib]'
+# From a source checkout: pip install -e '.[matplotlib]'
+```
+
+Declare Python sources alongside any existing Mermaid diagrams:
+
+```yaml
+diagrams:
+  - id: build-times
+    type: matplotlib
+    source: assets/diagrams/build_times.py
+    inputs: [assets/diagrams/build_times.csv]
+    output: assets/generated/build_times.png
+    format: png
+```
+
+Use the generated asset normally:
+
+```markdown
+![Build times](assets/generated/build_times.png){#fig:build-times}
+See @fig:build-times.
+```
+
+Python scripts are executable code. **Review the repository and dependencies**
+before allowing execution for a build:
+
+```bash
+docsmith build path/to/document --allow-python-diagrams
+```
+
+The flag is required each invocation, including CI. No config file can grant
+permission. The Python API likewise defaults to refusal; trusted callers pass
+`build_document(path, allow_python_diagrams=True)`. `docsmith validate` never
+executes scripts. This permission is not a sandbox: scripts have your filesystem,
+network and process permissions. Use an isolated environment for untrusted code.
+
+Script contract:
+
+- Accept required `--output PATH` and optional `--style PATH`; save a PNG to the
+  supplied output, not a hardcoded repository path. Return nonzero on errors.
+- Execution uses Docsmith's Python with `-I`, a temporary working directory,
+  the headless Agg backend, temporary Matplotlib config/cache and a 120s timeout.
+- Resolve data relative to `Path(__file__)`; do not rely on the current directory
+  or automatic sibling imports. Install dependencies in Docsmith's environment.
+- List external data files under `inputs`. Code, inputs and template styles affect
+  the build fingerprint; undeclared imports/data are not discovered automatically.
+- Source and inputs must be files within the document root. Outputs must be PNG
+  paths inside `build/`, including after resolving symlinks. Missing, invalid or
+  stale outputs cannot silently satisfy a successful build.
+
+The active template may supply `matplotlib.mplstyle` at its root. Docsmith passes
+it via `--style`; the script applies it explicitly. Without that file no style
+argument is supplied. This keeps chart content in the document and presentation
+in the template. The style is included in existing template fingerprinting.
+Pin Python, packages and fonts and avoid network/clock-dependent inputs for
+reproducible charts. Generated images under `build/` need not be committed.
+
+The authoring guide includes a [reusable script](examples/documents/authoring_guide/assets/diagrams/build_times.py),
+[CSV data](examples/documents/authoring_guide/assets/diagrams/build_times.csv),
+and [template style](examples/templates/academic_thesis/matplotlib.mplstyle).
+Its build now requires the optional extra and `--allow-python-diagrams`.
+PGFPlots is not supported.
 
 Validate it:
 
@@ -566,7 +636,7 @@ docsmith validate examples/documents/authoring_guide
 Build it:
 
 ```bash
-docsmith build examples/documents/authoring_guide
+docsmith build examples/documents/authoring_guide --allow-python-diagrams
 ```
 
 Expected behavior:

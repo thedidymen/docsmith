@@ -19,11 +19,10 @@ current MVP well.
 ## Try It
 
 ```bash
-docsmith validate examples/docsmith_authoring_guide
-docsmith build examples/docsmith_authoring_guide
+docsmith validate examples/documents/authoring_guide
+docsmith build examples/documents/authoring_guide --allow-python-diagrams
 ```
 
 If the document content is unchanged, the semantic version stays the same. If you edit a
 section, bibliography file, or `spec.yaml`, the next build will normally bump the patch
 version.
-

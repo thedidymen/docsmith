@@ -60,6 +60,7 @@ Architecture rules:
 - future figure or table cross-reference work must follow `docs/design-cross-references.md` before implementation changes are made
 - numbered code listings and `@lst:` references follow the same design; keep validation, numbering and measured pagination in the engine, and typography/margins in templates
 - future diagram rendering work must follow `docs/design-diagram-rendering.md` before implementation changes are made
+- Matplotlib diagram scripts require explicit per-build execution consent; specs must never grant trust. Optional `matplotlib.mplstyle` belongs in the active template, and declared data inputs participate in fingerprinting.
 - future document scaffolding or profile work must follow `docs/design-document-scaffolding.md` before implementation changes are made
 - do not add consumer-side Mermaid or diagram workarounds in the engine; keep renderer behavior explicit, neutral, and build-managed
 - keep engine scaffolds neutral; do not turn `docsmith init` into a repository-specific or organization-specific starter generator

@@ -16,6 +16,7 @@ from docsmith.config import (
 from docsmith.core.crossrefs import validate_markdown_cross_references
 from docsmith.core.discovery import discover_markdown_files
 from docsmith.core.paths import resolve_document_path
+from docsmith.renderer.diagrams import validate_diagram_files, matplotlib_available
 from docsmith.renderer.preflight import (
     describe_missing_pdf_dependencies,
     required_pdf_dependencies,
@@ -229,6 +230,7 @@ def _validate_diagram_sources(document_root: Path, config: DocsmithConfig) -> st
         return "No diagrams declared"
 
     checked_sources: list[Path] = []
+    validate_diagram_files(document_root, document_root / "build", config)
     for diagram in config.diagrams:
         source_path = resolve_document_path(diagram.source, document_root)
         if not source_path.exists():
@@ -253,6 +255,10 @@ def _validate_diagram_renderer_availability(config: DocsmithConfig) -> str:
             "will fail until Mermaid CLI is installed."
         )
 
+    if any(d.type == "matplotlib" for d in config.diagrams):
+        if not matplotlib_available():
+            raise RuntimeError("Matplotlib is unavailable; install 'docsmith[matplotlib]'. Python diagram builds also require --allow-python-diagrams.")
+        return "Matplotlib available; scripts were not executed. Builds require --allow-python-diagrams." + (" Mermaid: mmdc available." if declared_mermaid else "")
     return "Found Mermaid renderer dependency: mmdc"
 
 

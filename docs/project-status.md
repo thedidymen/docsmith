@@ -38,13 +38,19 @@ The next milestone is no longer basic structure, but a clearer engine authoring 
 
 The current cross-reference contract covers figures, tables and numbered code listings. The design is documented in `docs/design-cross-references.md`; validation and builds reject duplicate IDs, invalid IDs and missing targets. The engine-owned Lua filter resolves `@fig:`, `@tbl:` and `@lst:` references. Listings have an independent counter and measured pagination: keep caption and code together when page-sized, permit line-boundary breaks when longer, and reject overwide lines without shrinking. Templates control typography and margins through documented hooks. Section, appendix and DOCX cross-references remain outside the implemented scope.
 
-Diagram rendering is now in its first implemented engine-managed form. The design is documented in `docs/design-diagram-rendering.md`. Mermaid diagram declarations, source validation, renderer-availability checks, fingerprinting, and engine-managed rendering are now implemented. The remaining work is to clarify the long-term contract, expand test coverage, and decide how broad diagram support should become beyond the current Mermaid path.
+Diagram rendering supports Mermaid and explicitly trusted Matplotlib scripts through the same declaration mechanism. The contract, optional template style, declared data inputs and execution-permission model are documented in `docs/design-diagram-rendering.md`. Both render PNG assets before Pandoc; no generic plugin system or PGFPlots support is introduced.
 
 ## Schema Evolution Notes
 
 Because Docsmith is still in the `0.x` phase, config and spec evolution is acceptable when it improves the document model. That evolution should be explicit, documented, and paired with implementation updates, tests, and README or status documentation changes. Backward compatibility is valuable, but clarity in the emerging document contract is more important than freezing an immature schema too early.
 
 ## Current Implemented Features
+
+- Declared Matplotlib scripts render PNG charts alongside Mermaid diagrams.
+  Script execution requires explicit per-build `--allow-python-diagrams` consent
+  (no sandbox); validation remains non-executing. Optional data `inputs` and
+  template-owned `matplotlib.mplstyle` files participate in fingerprinting.
+  A reusable script, CSV and style example are included in the authoring guide.
 
 - Cross-reference filters run before template-enabled Citeproc, so document IDs
   are not treated as bibliography keys. Expected CLI build failures report a
