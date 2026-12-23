@@ -482,6 +482,21 @@ need no changes. Templates may override `\docsmithsectionref{ID}` and
 `\docsmithmathref{ID}`; both default to `\autoref{ID}`. Templates providing these
 references must load hyperref, as the existing PDF templates already do.
 
+To show the heading title as well (for example `Bijlage G - Interview Academy
+Attendance`), add this to the active template's LaTeX preamble:
+
+```latex
+\newcommand{\docsmithsectionref}[1]{\docsmithsectionreflong{#1}}
+```
+
+If the template already defines this hook, replace its definition instead.
+The engine-provided `\docsmithsectionreflong{ID}` combines the localized name and
+number with ` - ` and the title from the target heading. The entire reference is
+clickable, including the title. Titles and numbers update automatically, also
+across Markdown files and in appendices. This uses hyperref's existing nameref
+support, with no new dependency. Omit the override to retain short references;
+authors continue to write the same `@sec:...` syntax.
+
 This feature is PDF-only and supports individual references in prose across
 Markdown files. Grouped/mixed bibliography-cross-reference citations, raw LaTeX
 headings and setext heading declarations are not part of this authoring contract.

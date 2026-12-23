@@ -21,6 +21,16 @@ follow the active template (including Babel settings). Existing PDF templates
 already load hyperref. Optional template hooks `\\docsmithsectionref` and
 `\\docsmithmathref` each take a label ID and default to `\\autoref`.
 
+Templates can opt into heading titles by defining `\docsmithsectionref` in their
+preamble to call `\docsmithsectionreflong{#1}`. This engine-provided helper uses
+`\hyperref[ID]{\autoref*{ID} - \nameref*{ID}}`: the native heading label supplies
+both the number and title, with one link around the full reference (no nested
+links). Hyperref already provides nameref; no additional package is required.
+The short default and existing one-argument template overrides remain unchanged.
+The title follows the rendered heading, including subsequent edits and references
+across source files. Label language, typography and short/long selection remain
+template concerns; no authoring syntax or spec option is added.
+
 Validation spans all source files and rejects duplicates, invalid IDs, missing
 targets and references to `.unnumbered`/`-` headings or disabled section numbering
 in template defaults. A PDF-time guard additionally rejects headings rendered

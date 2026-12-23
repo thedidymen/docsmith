@@ -50,3 +50,17 @@ $$
 Headings can be referenced at different levels: see @sec:basic-markdown,
 @sec:heading-hierarchy and @sec:third-level. Appendix references use the same
 syntax, for example @sec:build-artifacts.
+
+The template chooses whether these references show only the number or also the
+heading title. Short references are the default. To include titles, template
+authors can define the existing hook in the LaTeX preamble (not in document
+content):
+
+```latex
+\newcommand{\docsmithsectionref}[1]{\docsmithsectionreflong{#1}}
+```
+
+With that template setting, @sec:heading-hierarchy includes the title
+"Headings and Hierarchy" after the number, separated by a hyphen. The whole
+reference stays clickable. Renaming the target heading updates the reference
+automatically; the Markdown syntax stays unchanged.

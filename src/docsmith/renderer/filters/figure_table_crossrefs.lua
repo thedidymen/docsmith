@@ -96,6 +96,8 @@ end
 
 local structural_support = [=[
 \providecommand{\docsmithsectionref}[1]{\autoref{#1}}
+\providecommand{\docsmithsectionreflong}[1]{%
+  \hyperref[#1]{\autoref*{#1} - \nameref*{#1}}}
 \providecommand{\docsmithmathref}[1]{\autoref{#1}}
 \makeatletter
 \newcommand{\docsmithchecksection}[1]{%

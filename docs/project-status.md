@@ -49,6 +49,9 @@ Because Docsmith is still in the `0.x` phase, config and spec evolution is accep
 - PDF cross-references now include `sec:` headings (including alphabetical
   appendices) and `eq:` display equations. Native LaTeX counters and hyperref
   supply numbering, clickable references and template-controlled language.
+  Templates can opt into `\docsmithsectionreflong` through the existing section
+  reference hook to include the target heading title in the same clickable link;
+  short references remain the default.
   Validation rejects invalid/missing/duplicate targets and references to
   unnumbered headings; PDF-time checks catch template numbering suppression.
 

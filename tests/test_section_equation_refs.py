@@ -118,6 +118,53 @@ def test_real_pdf_renumbers_after_structural_change(tmp_path, pdf_tools):
     assert "(3)" in text
 
 
+@pytest.mark.parametrize("style", ["short", "long", "custom"])
+def test_template_section_reference_style_and_full_links(tmp_path, pdf_tools, style):
+    overrides = {
+        "short": "",
+        "long": r"\newcommand{\docsmithsectionref}[1]{\docsmithsectionreflong{#1}}",
+        "custom": r"\newcommand{\docsmithsectionref}[1]{\hyperref[#1]{Custom~\ref*{#1}}}",
+    }
+    create_document(tmp_path, documentclass="report", language="dutch", extra=overrides[style])
+    body = tmp_path / "sections/body.md"
+    body.write_text(body.read_text().replace("Details", "Beoordeling van de *oplossingen* & 50%"))
+    appendix = tmp_path / "sections/appendix.md"
+    appendix.write_text(appendix.read_text().replace("Supplement", "Interview Academy Attendance"))
+    # Separate source file; the appendix reference is a forward reference.
+    (tmp_path / "sections/references.md").write_text("@sec:details.\n\n@sec:appendix.\n")
+    with pdf_tools.open(build_document(tmp_path).output_path) as pdf:
+        page = pdf[0]
+        expected = [
+            "paragraaf 1.1 - Beoordeling van de oplossingen & 50%",
+            "Bijlage A - Interview Academy Attendance",
+        ] if style == "long" else (
+            ["Custom 1.1", "Custom A"] if style == "custom" else ["paragraaf 1.1", "Bijlage A"]
+        )
+        links = page.get_links()
+        assert len(links) == 2  # one annotation per complete, single-line reference
+        for link, label, destination in zip(links, expected, [0, 1]):
+            # Use word centers: TeX link rectangles can touch the preceding line.
+            linked_text = " ".join(
+                word[4].rstrip(".") for word in page.get_text("words")
+                if pdf_tools.Point((word[0] + word[2]) / 2, (word[1] + word[3]) / 2)
+                in link["from"]
+            )
+            assert linked_text == label
+            assert link["page"] == destination
+        assert "??" not in page.get_text()
+
+
+def test_long_reference_updates_after_heading_rename(tmp_path, pdf_tools):
+    create_document(tmp_path, extra=r"\newcommand{\docsmithsectionref}[1]{\docsmithsectionreflong{#1}}")
+    build_document(tmp_path)
+    body = tmp_path / "sections/body.md"
+    body.write_text(body.read_text().replace("Requirements", "Updated requirements"))
+    with pdf_tools.open(build_document(tmp_path).output_path) as pdf:
+        text = " ".join(page.get_text() for page in pdf)
+        assert "section 1 - Updated requirements" in text
+        assert "section 1 - Requirements" not in text
+
+
 def test_template_suppressed_numbering_fails_in_pdf(tmp_path, pdf_tools):
     create_document(tmp_path, extra="\\setcounter{secnumdepth}{0}")
     with pytest.raises(PandocRenderError, match="no valid numbering"):
