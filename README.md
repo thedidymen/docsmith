@@ -443,9 +443,48 @@ Current behavior:
 
 Current limitations:
 
-- this is implemented for figures, tables and code listings
+- this is implemented for figures, tables, code listings, headings and equations
 - this is currently wired for PDF output only
-- section and appendix cross-references are not supported
+- section, appendix and equation references are also supported as described below
+
+### Headings, appendices and equations
+
+Add a `sec:` ID to a numbered heading at any supported heading level, including
+appendix headings. Use ATX (`#`) headings and the same prefix in all document zones:
+
+```markdown
+# Requirements {#sec:requirements}
+## Constraints {#sec:constraints}
+
+See @sec:requirements and @sec:constraints.
+
+$$
+S = \sum_{i=1}^{n} w_i x_i
+$$ {#eq:weighted-score}
+
+See @eq:weighted-score.
+```
+
+The formula ID goes immediately after the closing `$$` on the same line.
+Single-line `$$x = 1$$ {#eq:example}` also works. Tagged equations are numbered;
+untagged display math is unchanged. No raw LaTeX numbering or labels are needed.
+
+`sec:` and `eq:` names use lowercase ASCII letters, digits, `_` and `-`, starting
+with a letter or digit. Duplicate IDs, invalid IDs and missing targets fail
+validation with source locations. References to `.unnumbered`/`-` headings or
+headings when template defaults disable `number-sections` also fail. PDF rendering
+additionally checks template-specific numbering suppression such as `secnumdepth`.
+
+Numbers come from the rendered document's native LaTeX counters, including chapter
+hierarchies and alphabetical appendices. References are clickable and use the
+active template's hyperref/Babel names and language. The existing example templates
+need no changes. Templates may override `\docsmithsectionref{ID}` and
+`\docsmithmathref{ID}`; both default to `\autoref{ID}`. Templates providing these
+references must load hyperref, as the existing PDF templates already do.
+
+This feature is PDF-only and supports individual references in prose across
+Markdown files. Grouped/mixed bibliography-cross-reference citations, raw LaTeX
+headings and setext heading declarations are not part of this authoring contract.
 
 ### Numbered code listings
 

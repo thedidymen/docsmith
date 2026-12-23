@@ -36,7 +36,7 @@ The next milestone is no longer basic structure, but a clearer engine authoring 
 - add stronger end-to-end rendering tests against real templates and outputs
 - consider a build manifest or machine-readable JSON output later, after the core contract is clearer
 
-The current cross-reference contract covers figures, tables and numbered code listings. The design is documented in `docs/design-cross-references.md`; validation and builds reject duplicate IDs, invalid IDs and missing targets. The engine-owned Lua filter resolves `@fig:`, `@tbl:` and `@lst:` references. Listings have an independent counter and measured pagination: keep caption and code together when page-sized, permit line-boundary breaks when longer, and reject overwide lines without shrinking. Templates control typography and margins through documented hooks. Section, appendix and DOCX cross-references remain outside the implemented scope.
+The current cross-reference contract covers figures, tables, numbered code listings, headings/appendices and tagged equations. The design is documented in `docs/design-cross-references.md`; validation and builds reject duplicate IDs, invalid IDs, missing targets and references to unnumbered headings. The engine-owned Lua filter resolves `@fig:`, `@tbl:`, `@lst:`, `@sec:` and `@eq:` references using native PDF counters. Listings retain their independent counter and measured pagination. Templates control typography, margins and reference names. DOCX cross-references remain outside the implemented scope.
 
 Diagram rendering supports Mermaid and explicitly trusted Matplotlib scripts through the same declaration mechanism. The contract, optional template style, declared data inputs and execution-permission model are documented in `docs/design-diagram-rendering.md`. Both render PNG assets before Pandoc; no generic plugin system or PGFPlots support is introduced.
 
@@ -45,6 +45,12 @@ Diagram rendering supports Mermaid and explicitly trusted Matplotlib scripts thr
 Because Docsmith is still in the `0.x` phase, config and spec evolution is acceptable when it improves the document model. That evolution should be explicit, documented, and paired with implementation updates, tests, and README or status documentation changes. Backward compatibility is valuable, but clarity in the emerging document contract is more important than freezing an immature schema too early.
 
 ## Current Implemented Features
+
+- PDF cross-references now include `sec:` headings (including alphabetical
+  appendices) and `eq:` display equations. Native LaTeX counters and hyperref
+  supply numbering, clickable references and template-controlled language.
+  Validation rejects invalid/missing/duplicate targets and references to
+  unnumbered headings; PDF-time checks catch template numbering suppression.
 
 - Declared Matplotlib scripts render PNG charts alongside Mermaid diagrams.
   Script execution requires explicit per-build `--allow-python-diagrams` consent
@@ -276,7 +282,7 @@ Current behavior:
 - Declared Mermaid rendering is implemented as an engine feature; undeclared or non-Mermaid workflows still live outside the engine.
 - Figure/table/listing cross-reference rendering exists for PDF output through an engine-owned Pandoc Lua filter.
 - Cross-reference design exists in `docs/design-cross-references.md`, and validation covers duplicate IDs, invalid IDs, and missing figure, table or listing targets.
-- Section, appendix, and DOCX cross-reference support are not implemented.
+- Section, appendix and equation references are implemented for PDF; DOCX cross-reference support is not implemented.
 - Opt-in real integration tests now cover the current PDF figure/table cross-reference path and the declared Mermaid rendering build path when the required external tools are available.
 - Diagram rendering design now exists in `docs/design-diagram-rendering.md`.
 - Mermaid diagram declarations, source validation, renderer-availability warnings, source fingerprinting, and build-managed Mermaid rendering are now implemented for declared PNG outputs through `mmdc`.

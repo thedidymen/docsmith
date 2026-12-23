@@ -12,7 +12,7 @@ appendix mode.
 
 <!-- APPENDIX -->
 
-# Appendix A: Example Build Artifacts
+# Appendix A: Example Build Artifacts {#sec:build-artifacts}
 
 After a successful build, Docsmith writes intermediate files to `build/` and final PDF
 artifacts to `output/`. The build state file keeps track of the last semantic version

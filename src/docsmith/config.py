@@ -425,3 +425,11 @@ def load_document_config(spec_path: Path) -> DocsmithConfig:
     config = DocsmithConfig.model_validate(raw_config)
     _validate_zone_item_config(config)
     return config
+
+
+def template_numbers_sections(document_root: Path, config: DocsmithConfig) -> bool:
+    """Read the template's opt-in Pandoc section numbering for validation."""
+    defaults_path = document_root / config.project.template / "defaults.yaml"
+    text = defaults_path.read_text(encoding="utf-8")
+    defaults = (yaml.safe_load(text) if yaml is not None else _simple_yaml_load(text)) or {}
+    return defaults.get("number-sections", False) is True

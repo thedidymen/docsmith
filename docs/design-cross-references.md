@@ -1,5 +1,38 @@
 # Docsmith Cross-References Design
 
+## Section and equation extension (PDF)
+
+ATX headings use explicit attributes: `# Requirements {#sec:requirements}`.
+The same namespace applies to all heading levels and appendix headings. Existing
+non-`sec:` heading IDs remain ordinary Pandoc anchors. `@sec:requirements` resolves
+to the actual LaTeX heading counter, not a second engine numbering sequence.
+The template's document class, top-level division and appendix structure determine
+whether the result is e.g. chapter 2, section 2.1 or appendix A.
+
+Standalone display math accepts an ID immediately after its closing dollars,
+on the same line: `$$x = 1$$ {#eq:score}`. Multiline math is also supported, ending
+with `$$ {#eq:score}`. Only tagged formulas become LaTeX `equation` environments;
+untagged math is unchanged. Authors supply math content, not numbering or labels.
+IDs follow the existing lowercase ASCII convention. `@eq:score` references the
+native equation counter, including template-defined chapter resets.
+
+Both reference kinds use hyperref's `\\autoref`, so links and localized names
+follow the active template (including Babel settings). Existing PDF templates
+already load hyperref. Optional template hooks `\\docsmithsectionref` and
+`\\docsmithmathref` each take a label ID and default to `\\autoref`.
+
+Validation spans all source files and rejects duplicates, invalid IDs, missing
+targets and references to `.unnumbered`/`-` headings or disabled section numbering
+in template defaults. A PDF-time guard additionally rejects headings rendered
+without a numbered hyperref anchor (e.g. template `secnumdepth` or book front
+matter); it never silently borrows the preceding heading's number. Unused IDs
+on unnumbered headings remain allowed. Raw LaTeX sectioning and arbitrary
+template macros are not interpreted by the Markdown validator.
+
+The existing Lua filter runs before Citeproc. Bibliography citations and existing
+figure/table/listing references retain their behavior. Grouped/mixed citations,
+setext heading IDs and non-PDF output remain outside this extension's contract.
+
 ## Listing extension (PDF)
 
 Numbered listings use fenced code blocks with `{#lst:name .text caption="Description"}`
@@ -44,21 +77,19 @@ citations remain outside the contract.
 
 ## Status
 
-This document defines automatic figure, table and listing numbering plus cross-references.
-The listing extension above adds to the original figure/table design below.
+This document defines figure, table, listing, section and equation cross-references.
+The extensions above add to the original figure/table design below.
 
 Implemented today:
 
-- validation of duplicate figure, table or listing IDs
-- validation of invalid figure, table or listing IDs
-- validation of missing figure, table or listing reference targets
-- PDF rendering support for `@fig:...`, `@tbl:...` and `@lst:...` through an engine-owned Pandoc Lua filter
+- validation of duplicate and invalid IDs across all five supported namespaces
+- validation of missing reference targets and unnumbered heading references
+- PDF rendering support for `@fig:...`, `@tbl:...`, `@lst:...`, `@sec:...` and `@eq:...` through an engine-owned Pandoc Lua filter
 
 Not implemented:
 
-- section or appendix cross-references
 - DOCX cross-reference rendering
-- configurable label language
+- an engine-level label-language setting (section/equation names follow the template)
 - stricter optional warning modes such as unused IDs
 
 The purpose of this document is to make the first implementation small, explicit, and compatible with Docsmith's neutral engine role.
@@ -512,25 +543,24 @@ That means:
 
 ## Future Scope Boundaries
 
-This design, including the listing extension, covers:
+This design, including its extensions, covers:
 
 - figures
 - tables
 - code listings
-- text references to figures, tables and listings
+- headings and appendices using `sec:`
+- tagged display equations using `eq:`
+- text references to these document elements
 
 Not part of this first design:
 
-- section cross-references
-- appendix cross-references
-- equation references
 - bibliography citation behavior
 - automatic diagram generation
 - template localization config
 
 ## Open Questions
 
-1. Should Docsmith later support cross-references for sections and appendices through additional prefixes such as `sec:` and `app:`?
+1. Should future cross-reference authoring extend beyond individual references and ATX headings?
 2. Should label language such as `Figure` versus `Figuur` remain template-controlled, or should Docsmith eventually expose a config-level language contract?
 3. Should cross-reference strictness become configurable, for example warning on captioned figures or tables without IDs?
 4. Should Docsmith later expose a machine-readable manifest of discovered IDs and resolved references for editor tooling or CI reporting?
@@ -541,13 +571,12 @@ Not part of this first design:
 
 The current implementation stays intentionally narrow:
 
-1. validation enforces the figure/table/listing authoring contract
+1. validation enforces the figure/table/listing/section/equation authoring contract
 2. assembly preserves the cross-reference syntax unchanged
-3. PDF rendering uses a Docsmith-owned Lua filter to resolve `@fig:`, `@tbl:` and `@lst:` references through LaTeX `\ref`-based counters so references follow rendered caption numbering and label language
+3. PDF rendering uses a Docsmith-owned Lua filter to resolve references through native LaTeX counters; `sec:` and `eq:` use hyperref's localized, clickable `\autoref`
 
 Still out of scope:
 
-- section or appendix references
 - output-format parity beyond PDF
-- localization of reference labels
+- engine-level localization configuration (names remain template-owned)
 - richer cross-reference formatting such as prefixes, suffixes, or grouped references

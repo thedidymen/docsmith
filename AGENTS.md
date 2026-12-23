@@ -59,6 +59,7 @@ Architecture rules:
 - avoid ad hoc renderer-specific behavior for media or cross-references unless the engine-template contract is documented clearly first
 - future figure or table cross-reference work must follow `docs/design-cross-references.md` before implementation changes are made
 - numbered code listings and `@lst:` references follow the same design; keep validation, numbering and measured pagination in the engine, and typography/margins in templates
+- `sec:` headings/appendices and `eq:` display equations use native PDF counters and template hyperref names; do not introduce a parallel numbering sequence or number untagged equations
 - future diagram rendering work must follow `docs/design-diagram-rendering.md` before implementation changes are made
 - Matplotlib diagram scripts require explicit per-build execution consent; specs must never grant trust. Optional `matplotlib.mplstyle` belongs in the active template, and declared data inputs participate in fingerprinting.
 - future document scaffolding or profile work must follow `docs/design-document-scaffolding.md` before implementation changes are made

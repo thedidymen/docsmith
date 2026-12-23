@@ -94,6 +94,37 @@ local function render_listing(element)
   return pandoc.RawBlock("latex", table.concat(result, "\n"))
 end
 
+local structural_support = [=[
+\providecommand{\docsmithsectionref}[1]{\autoref{#1}}
+\providecommand{\docsmithmathref}[1]{\autoref{#1}}
+\makeatletter
+\newcommand{\docsmithchecksection}[1]{%
+  \begingroup
+  \edef\docsmithcheck{\noexpand\in@{*}{\@currentHref}}%
+  \docsmithcheck
+  \ifin@
+    \PackageError{docsmith}{Section #1 has no valid numbering}
+      {Use a numbered heading and check the template secnumdepth and front matter settings.}%
+  \fi
+  \ifx\@currentlabel\@empty
+    \PackageError{docsmith}{Section #1 has no valid numbering}{Check the template numbering settings.}%
+  \fi
+  \endgroup}
+\makeatother
+]=]
+
+local function render_equation(element)
+  local first = element.content[1]
+  if first == nil or first.t ~= "Math" or first.mathtype ~= "DisplayMath" then return nil end
+  local tail = pandoc.List()
+  for i = 2, #element.content do tail:insert(element.content[i]) end
+  local id = pandoc.utils.stringify(tail):match("^%s*{#([^}]+)}%s*$")
+  if id == nil then return nil end
+  if not id:match("^eq:[a-z0-9][a-z0-9_-]*$") then error("Invalid equation ID `" .. id .. "`") end
+  local math = first.text:match("^%s*(.-)%s*$")
+  return pandoc.RawBlock("latex", "\\begin{equation}\\label{" .. id .. "}\n" .. math .. "\n\\end{equation}")
+end
+
 local function resolve_cite(element)
   if #element.citations ~= 1 then
     return nil
@@ -108,6 +139,12 @@ local function resolve_cite(element)
   end
 
   local id = citation.id
+  if id:match("^sec:[a-z0-9][a-z0-9_-]*$") then
+    return {pandoc.RawInline("latex", "\\docsmithsectionref{" .. id .. "}")}
+  end
+  if id:match("^eq:[a-z0-9][a-z0-9_-]*$") then
+    return {pandoc.RawInline("latex", "\\docsmithmathref{" .. id .. "}")}
+  end
   if id:match("^lst:[a-z0-9][a-z0-9_-]*$") then
     return {pandoc.RawInline("latex", "\\docsmithlistingname~\\ref{" .. id .. "}")}
   end
@@ -129,6 +166,25 @@ end
 function Pandoc(document)
   if not FORMAT:match("latex") then return document end
   local has_listings = false
+  local has_structural = false
+  local sections = {}
+  document:walk({Cite = function(element)
+    for _, citation in ipairs(element.citations) do
+      if citation.id:match("^sec:") then sections[citation.id] = true; has_structural = true end
+      if citation.id:match("^eq:") then has_structural = true end
+    end
+  end})
+  document = document:walk({
+    Para = render_equation,
+    Plain = render_equation,
+    Header = function(element)
+      if not sections[element.identifier] then return nil end
+      if element.classes:includes("unnumbered") or not PANDOC_WRITER_OPTIONS.number_sections then
+        error("Section `" .. element.identifier .. "` has no valid numbering")
+      end
+      return {element, pandoc.RawBlock("latex", "\\docsmithchecksection{" .. element.identifier .. "}")}
+    end,
+  })
   document = document:walk({
     Cite = resolve_cite,
     CodeBlock = function(element)
@@ -138,5 +194,6 @@ function Pandoc(document)
     end,
   })
   if has_listings then document.blocks:insert(1, pandoc.RawBlock("latex", listing_support)) end
+  if has_structural then document.blocks:insert(1, pandoc.RawBlock("latex", structural_support)) end
   return document
 end

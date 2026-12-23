@@ -1,4 +1,4 @@
-"""Conservative figure, table and listing cross-reference scanning for Markdown."""
+"""Conservative cross-reference scanning for supported Markdown document elements."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from docsmith.config import DocsmithConfig
+from docsmith.config import DocsmithConfig, template_numbers_sections
 from docsmith.core.discovery import resolve_document_structure
 
 ID_NAME_PATTERN = r"[a-z0-9][a-z0-9_-]*"
@@ -16,7 +16,11 @@ TABLE_ID_PATTERN = re.compile(rf"^tbl:{ID_NAME_PATTERN}$")
 LISTING_ID_PATTERN = re.compile(rf"^lst:{ID_NAME_PATTERN}$")
 ID_PATTERNS = {"figure": FIGURE_ID_PATTERN, "table": TABLE_ID_PATTERN, "listing": LISTING_ID_PATTERN}
 PREFIXES = {"figure": "fig:", "table": "tbl:", "listing": "lst:"}
-REFERENCE_PATTERN = re.compile(r"(?<![\\\w])@(?P<raw>(?:fig|tbl|lst):[A-Za-z0-9_-]*)")
+ID_PATTERNS.update({kind: re.compile(rf"^{prefix}:{ID_NAME_PATTERN}$")
+                    for kind, prefix in (("section", "sec"), ("equation", "eq"))})
+PREFIXES.update(section="sec:", equation="eq:")
+REFERENCE_PATTERN = re.compile(r"(?<![\\\w])@(?P<raw>(?:fig|tbl|lst|sec|eq):[A-Za-z0-9_-]*)")
+HEADING_PATTERN = re.compile(r"^ {0,3}#{1,6}\s+.*?\{(?P<attrs>[^}]+)\}\s*(?:#+\s*)?$")
 FENCE_PATTERN = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})(?P<attrs>.*)$")
 INLINE_CODE_PATTERN = re.compile(r"(`+).*?(?<!`)\1(?!`)")
 IMAGE_WITH_ATTRIBUTES_PATTERN = re.compile(r"!\[[^\]]*]\([^)]+\)\{(?P<attrs>[^}]*)\}")
@@ -26,13 +30,14 @@ TABLE_CAPTION_PATTERN = re.compile(r"^(?:Table:\s+|:\s+).*\{(?P<attrs>[^}]*)\}\s
 
 @dataclass(frozen=True)
 class CrossReferenceTarget:
-    """A discovered figure, table or listing target in source Markdown."""
+    """A discovered reference target with its source location and numbering status."""
 
     kind: str
     target_id: str
     path: Path
     line_number: int
     caption: str | None = None
+    numbered: bool = True
 
 
 @dataclass(frozen=True)
@@ -69,7 +74,7 @@ def scan_markdown_cross_references(
     document_root: Path,
     config: DocsmithConfig,
 ) -> CrossReferenceScanResult:
-    """Scan resolved Markdown sources for figure/table/listing IDs and references.
+    """Scan resolved Markdown sources for supported IDs and references.
 
     The scanner is intentionally conservative. It supports only the authoring
     patterns documented in ``docs/design-cross-references.md``:
@@ -78,7 +83,8 @@ def scan_markdown_cross_references(
     - tables using a single-line ``: ... {#tbl:...}`` or legacy
       ``Table: ... {#tbl:...}`` caption
     - standalone fenced listings with ``lst:`` IDs and captions
-    - prose references using ``@fig:...``, ``@tbl:...`` or ``@lst:...``
+    - ATX headings with ``sec:`` IDs and tagged display math with ``eq:`` IDs
+    - prose references to supported namespaces
     """
     structure = resolve_document_structure(document_root, config)
     targets: list[CrossReferenceTarget] = []
@@ -87,6 +93,7 @@ def scan_markdown_cross_references(
     for markdown_path in structure.files:
         content = markdown_path.read_text(encoding="utf-8")
         fence: str | None = None
+        in_math = False
         for line_number, line in enumerate(content.splitlines(), start=1):
             fence_match = FENCE_PATTERN.match(line)
             if fence is not None:
@@ -117,6 +124,30 @@ def scan_markdown_cross_references(
             if line.startswith("    ") or line.startswith("\t"):
                 continue
             line = INLINE_CODE_PATTERN.sub("", line)
+            if in_math or line.lstrip().startswith("$$"):
+                tail = line if in_math else line.lstrip()[2:]
+                closing = re.search(r"(?<!\\)\$\$", tail)
+                if closing:
+                    attributes = re.fullmatch(r"\s*\{([^}]*)\}\s*", tail[closing.end():])
+                    if attributes:
+                        raw_id = _extract_attribute_id(attributes[1])
+                        if raw_id is not None:
+                            targets.append(CrossReferenceTarget(
+                                "equation", raw_id, markdown_path, line_number,
+                            ))
+                    in_math = False
+                else:
+                    in_math = True
+                continue
+            heading = HEADING_PATTERN.match(line)
+            if heading:
+                attrs = heading.group("attrs")
+                raw_id = _extract_attribute_id(attrs)
+                if raw_id is not None and raw_id.startswith("sec:"):
+                    targets.append(CrossReferenceTarget(
+                        "section", raw_id, markdown_path, line_number,
+                        numbered=not any(token in (".unnumbered", "-") for token in attrs.split()),
+                    ))
             for image_match in IMAGE_WITH_ATTRIBUTES_PATTERN.finditer(line):
                 raw_id = _extract_attribute_id(image_match.group("attrs"))
                 if raw_id is None:
@@ -159,7 +190,7 @@ def validate_markdown_cross_references(
     document_root: Path,
     config: DocsmithConfig,
 ) -> str:
-    """Validate figure/table/listing cross-reference authoring in Markdown."""
+    """Validate supported cross-references and heading numbering in Markdown."""
     scan_result = scan_markdown_cross_references(document_root, config)
 
     target_index: dict[str, CrossReferenceTarget] = {}
@@ -215,6 +246,14 @@ def validate_markdown_cross_references(
                     f"{reference.path}:{reference.line_number}."
                 )
             )
+        elif target_index[reference.target_id].kind == "section":
+            target = target_index[reference.target_id]
+            if not target.numbered or not template_numbers_sections(document_root, config):
+                errors.append(
+                    f"Section `{target.target_id}` at {target.path}:{target.line_number} "
+                    f"has no valid numbering; referenced at {reference.path}:{reference.line_number}. "
+                    "Enable number-sections in template defaults and use a numbered heading."
+                )
 
     if errors:
         raise ValueError(" ".join(errors))

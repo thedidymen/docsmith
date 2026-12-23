@@ -1,5 +1,9 @@
 # Numbered Code Listings
 
+For general authoring, see @sec:basic-markdown. Numbered equations such as
+@eq:weighted-score and appendix references such as @sec:build-artifacts resolve
+across Markdown source files in the same document.
+
 A numbered listing combines a fenced code block, a stable `lst:` ID, and a
 plain-text caption. Refer to it with `@lst:name` in ordinary prose. For example,
 @lst:application-screen shows a neutral application screen sketch.
