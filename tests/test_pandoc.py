@@ -10,6 +10,7 @@ import yaml
 import pytest
 
 from docsmith.config import load_document_config
+from docsmith.core.assembler import _render_bibliography_block
 from docsmith.renderer.metadata import write_runtime_metadata
 from docsmith.renderer.pandoc import (
     PandocRenderError,
@@ -18,6 +19,32 @@ from docsmith.renderer.pandoc import (
     render_pdf,
     table_column_widths_filter_path,
 )
+
+
+@pytest.mark.parametrize("numbered", [True, False])
+def test_bibliography_heading_numbering_keeps_pandoc_toc_and_citeproc(tmp_path, numbered):
+    if not shutil.which("pandoc"):
+        pytest.skip("Pandoc required")
+    config = load_document_config(Path("examples/documents/technical_report_demo/spec.yaml"))
+    config.document.bibliography.title = "Literatuurlijst"
+    config.document.bibliography.numbered = numbered
+    bibliography = tmp_path / "references.bib"
+    bibliography.write_text('@book{example, title={Example Book}, author={Doe, Jane}, year={2026}}')
+    config.citations.bibliography = str(bibliography)
+    source = "# Body\n\nSee [@example].\n\n" + _render_bibliography_block(config)
+    result = subprocess.run(
+        ["pandoc", "-f", "markdown", "-t", "latex", "--number-sections", "--toc",
+         "--citeproc", "--bibliography", str(bibliography)],
+        input=source, text=True, capture_output=True, check=True,
+    )
+    if numbered:
+        assert r"\section{Literatuurlijst}" in result.stdout
+        assert r"\section*{Literatuurlijst}" not in result.stdout
+    else:
+        assert r"\section*{Literatuurlijst}" in result.stdout
+        assert r"\addcontentsline{toc}{section}{Literatuurlijst}" in result.stdout
+    assert "Example Book" in result.stdout
+    assert result.stdout.index("Body") < result.stdout.index("Literatuurlijst") < result.stdout.index("Example Book")
 
 
 def test_build_pandoc_command_returns_pdf_invocation() -> None:

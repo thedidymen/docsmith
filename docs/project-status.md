@@ -85,6 +85,9 @@ Because Docsmith is still in the `0.x` phase, config and spec evolution is accep
 - `document` now supports minimal explicit zones: `front_matter`, `main_matter`, and `back_matter`.
 - `document.appendices` now provides first-class appendix structure distinct from generic back matter.
 - `document.bibliography` now provides first-class bibliography placement distinct from hand-authored Markdown sections.
+- `document.bibliography.numbered` defaults to `true` for compatibility; `false`
+  adds Pandoc's `.unnumbered` to the generated heading without removing its TOC
+  entry or changing bibliography placement and processing.
 - `document.front_matter` now supports an ordered mix of authored file items and generated structural items.
 - A generated `toc` item is now a first-class ordered front-matter item with explicit `title`, `numbered`, and `listed` semantics.
 - Legacy `document.toc` remains supported during transition and resolves into the new ordered structure when no explicit generated TOC item is present.

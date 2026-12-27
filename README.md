@@ -345,6 +345,7 @@ document:
     enabled: true
     title: Literature
     zone: back_matter
+    numbered: false
 
 citations:
   bibliography: references.bib
@@ -352,6 +353,13 @@ citations:
 ```
 
 When enabled, Docsmith emits a Pandoc-native bibliography placeholder in the configured zone, so a manual literature-list Markdown chapter is no longer required. The current structural placement supports `back_matter`.
+
+Optional `numbered: false` adds `{.unnumbered}` to the generated bibliography
+heading. The heading remains listed in the table of contents. `numbered: true`
+(the default when omitted) retains the existing plain heading behavior, with
+numbering determined by the document's normal Pandoc/template settings. Placement,
+the bibliography placeholder and citation processing are unchanged. An empty
+title still omits the heading entirely.
 
 Backward compatibility:
 

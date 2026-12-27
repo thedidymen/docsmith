@@ -195,7 +195,8 @@ def test_load_document_config_supports_ordered_front_matter_generated_toc(tmp_pa
     assert config.document.front_matter[2].listed is True
 
 
-def test_load_document_config_supports_structural_bibliography(tmp_path: Path) -> None:
+@pytest.mark.parametrize("numbered", [None, True, False])
+def test_load_document_config_supports_structural_bibliography(tmp_path: Path, numbered) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
         "\n".join(
@@ -207,6 +208,7 @@ def test_load_document_config_supports_structural_bibliography(tmp_path: Path) -
                 "    enabled: true",
                 "    title: Literature",
                 "    zone: back_matter",
+                *([] if numbered is None else [f"    numbered: {str(numbered).lower()}"]),
             ]
         ),
         encoding="utf-8",
@@ -217,6 +219,7 @@ def test_load_document_config_supports_structural_bibliography(tmp_path: Path) -
     assert config.document.bibliography.enabled is True
     assert config.document.bibliography.title == "Literature"
     assert config.document.bibliography.zone == "back_matter"
+    assert config.document.bibliography.numbered is (numbered is not False)
 
 
 def test_load_document_config_supports_structural_toc(tmp_path: Path) -> None:

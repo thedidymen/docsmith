@@ -135,6 +135,7 @@ class DocumentBibliographyConfig(BaseModel):
     enabled: bool = False
     title: str = "Bibliography"
     zone: str = "back_matter"
+    numbered: bool = True
 
 
 class DocumentZoneItemConfig(BaseModel):

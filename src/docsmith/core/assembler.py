@@ -49,7 +49,8 @@ def _render_bibliography_block(config: DocsmithConfig) -> str:
         )
 
     title = config.document.bibliography.title.strip()
-    heading = f"# {title}\n\n" if title else ""
+    attributes = " {.unnumbered}" if not config.document.bibliography.numbered else ""
+    heading = f"# {title}{attributes}\n\n" if title else ""
     return f"{heading}::: {{#refs}}\n:::"
 
 

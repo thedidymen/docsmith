@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from docsmith.core.assembler import assemble_markdown
 
 
@@ -191,7 +193,8 @@ def test_assemble_markdown_strips_legacy_appendix_marker_for_explicit_appendices
     assert "<!-- APPENDIX -->" not in content
 
 
-def test_assemble_markdown_places_bibliography_in_back_matter(tmp_path: Path) -> None:
+@pytest.mark.parametrize("numbered", [None, True, False])
+def test_assemble_markdown_places_bibliography_in_back_matter(tmp_path: Path, numbered) -> None:
     document_root = tmp_path / "document"
     sections_dir = document_root / "sections"
     sections_dir.mkdir(parents=True)
@@ -211,6 +214,7 @@ def test_assemble_markdown_places_bibliography_in_back_matter(tmp_path: Path) ->
                 "    enabled: true",
                 "    title: Literature",
                 "    zone: back_matter",
+                *([] if numbered is None else [f"    numbered: {str(numbered).lower()}"]),
                 "citations:",
                 "  bibliography: references.bib",
             ]
@@ -225,7 +229,9 @@ def test_assemble_markdown_places_bibliography_in_back_matter(tmp_path: Path) ->
     content = assemble_markdown(document_root)
 
     assert "<!-- bibliography-begin -->" in content
-    assert "# Literature" in content
+    attributes = " {.unnumbered}" if numbered is False else ""
+    assert f"# Literature{attributes}\n\n::: {{#refs}}\n:::" in content
+    assert ".unlisted" not in content
     assert "::: {#refs}" in content
     assert content.index("# Notes") < content.index("# Literature")
 
